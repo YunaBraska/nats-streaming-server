@@ -1,16 +1,13 @@
 package berlin.yuna.natsserver.logic;
 
 import berlin.yuna.clu.logic.Terminal;
+import berlin.yuna.natsserver.UpstreamApi;
 import berlin.yuna.natsserver.config.NatsStreamingConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -29,7 +26,6 @@ import static berlin.yuna.clu.logic.SystemUtil.readFile;
 import static berlin.yuna.natsserver.config.NatsStreamingConfig.NATS_STREAMING_VERSION;
 import static berlin.yuna.natsserver.config.NatsStreamingOptions.natsStreamingBuilder;
 import static java.lang.String.format;
-import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.stream;
 import static java.util.Objects.requireNonNull;
 import static java.util.Optional.ofNullable;
@@ -88,23 +84,7 @@ class NatsConfigComponentTest {
     private String updateNatsVersion() throws IOException {
         try (final Stream<Path> stream = Files.walk(FileSystems.getDefault().getPath(System.getProperty("user.dir")), 99)) {
             final Path configJavaFile = stream.filter(path -> path.getFileName().toString().equalsIgnoreCase(NatsStreamingConfig.class.getSimpleName() + ".java")).findFirst().orElse(null);
-            final URL url = new URL("https://api.github.com/repos/nats-io/nats-streaming-server/releases/latest");
-            final HttpURLConnection con = (HttpURLConnection) url.openConnection();
-            con.setRequestMethod("GET");
-            con.setConnectTimeout(10_000);
-            con.setReadTimeout(10_000);
-            con.setRequestProperty("Accept", "application/vnd.github+json");
-            con.setRequestProperty("User-Agent", "MyGitHubClient");
-            ofNullable(System.getProperty("GITHUB_TOKEN", System.getenv("GITHUB_TOKEN")))
-                    .or(() -> ofNullable(System.getProperty("CI_TOKEN", System.getenv("CI_TOKEN"))))
-                    .or(() -> ofNullable(System.getProperty("CI_TOKEN_WORKFLOW", System.getenv("CI_TOKEN_WORKFLOW"))))
-                    .ifPresent(token -> {
-                        System.out.println("Connect to github API with token authorization");
-                        con.setRequestProperty("Authorization", "Token " + token);
-                    });
-
-            final String newVersion = updateNatsVersion(configJavaFile, read(con.getInputStream()));
-            return newVersion;
+            return updateNatsVersion(configJavaFile, UpstreamApi.get("/releases/latest"));
         }
     }
 
@@ -119,12 +99,6 @@ class NatsConfigComponentTest {
             return version;
         } else {
             throw new IllegalStateException("Could not update nats server version");
-        }
-    }
-
-    public static String read(final InputStream input) throws IOException {
-        try (final BufferedReader buffer = new BufferedReader(new InputStreamReader(input, UTF_8))) {
-            return buffer.lines().collect(Collectors.joining("\n"));
         }
     }
 
