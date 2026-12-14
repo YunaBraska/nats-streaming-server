@@ -22,7 +22,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-import static berlin.yuna.clu.logic.SystemUtil.readFile;
 import static berlin.yuna.natsserver.config.NatsStreamingConfig.NATS_STREAMING_VERSION;
 import static berlin.yuna.natsserver.config.NatsStreamingOptions.natsStreamingBuilder;
 import static java.lang.String.format;
@@ -93,9 +92,11 @@ class NatsConfigComponentTest {
         if (matcher.find()) {
             final String version = matcher.group("version");
             System.out.println("LATEST NATS VERSION [" + version + "]");
-            String content = readFile(requireNonNull(configJavaFile));
-            content = content.replaceFirst("(?<prefix>.*" + NATS_STREAMING_VERSION.name() + "\\(.*?\")(.*?)(?<suffix>\".*)", "${prefix}" + version + "${suffix}");
-            Files.write(configJavaFile, content.getBytes());
+            final String content = Files.readString(requireNonNull(configJavaFile));
+            final String prefix = NATS_STREAMING_VERSION.name() + "(null, \"";
+            final String declaration = prefix + NATS_STREAMING_VERSION.defaultValueStr() + "\"";
+            if (!content.contains(declaration)) throw new IOException("Missing NATS_STREAMING_VERSION declaration in " + configJavaFile);
+            Files.writeString(configJavaFile, content.replace(declaration, prefix + version + "\""));
             return version;
         } else {
             throw new IllegalStateException("Could not update nats server version");

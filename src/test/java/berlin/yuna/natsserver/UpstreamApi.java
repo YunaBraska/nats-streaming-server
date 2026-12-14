@@ -23,8 +23,10 @@ public final class UpstreamApi {
     public static String get(final String path) throws IOException {
         final String apiUrl = Stream.of(System.getProperty("GITHUB_API_URL"), System.getenv("GITHUB_API_URL"))
                 .filter(value -> value != null && !value.isBlank())
-                .findFirst().orElse("https://api.github.com");
-        final URI uri = URI.create(apiUrl.strip().replaceFirst("/+$", "") + "/repos/nats-io/nats-streaming-server" + path);
+                .findFirst().orElse("https://api.github.com").strip();
+        int end = apiUrl.length();
+        while (end > 0 && apiUrl.charAt(end - 1) == '/') end--;
+        final URI uri = URI.create(apiUrl.substring(0, end) + "/repos/nats-io/nats-streaming-server" + path);
         final var connection = (HttpURLConnection) uri.toURL().openConnection();
         try {
             connection.setConnectTimeout(10_000);
