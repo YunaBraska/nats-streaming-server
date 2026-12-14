@@ -49,26 +49,31 @@ class NatsStreamingComponentTest {
     @Test
     @DisplayName("Default config")
     void natsServer_withoutConfig_shouldStartWithDefaultValues() {
-        final var nats = new NatsStreaming();
-        assertThat(nats.pid(), is(greaterThan(-1)));
+        try (final var nats = new NatsStreaming()) {
+            assertThat(nats.pid(), is(greaterThan(-1)));
+        }
     }
 
     @Test
     @DisplayName("Default config and port")
     void natsServer_withoutConfigAndPort_shouldStartWithDefaultValues() {
-        final var nats = new NatsStreaming(-1);
-        assertThat(nats.pid(), is(greaterThan(-1)));
+        try (final var nats = new NatsStreaming(-1)) {
+            assertThat(nats.pid(), is(greaterThan(-1)));
+        }
     }
 
     @Test
     @DisplayName("Setup config")
     void natsServer_shouldShutdownGracefully() throws Exception {
         final var port = new AtomicInteger(-99);
+        final Process process;
         try (final var nats = new NatsStreaming(testConfig().config("user", "adminUser", "PAss", "adminPw"))) {
             assertThat(nats.port(), is(greaterThan(0)));
             port.set(nats.port());
+            process = nats.process();
             new Socket("localhost", port.get()).close();
         }
+        assertThat(process.isAlive(), is(false));
         assertThrows(
                 ConnectException.class,
                 () -> new Socket("localhost", port.get()).close(),
@@ -85,8 +90,10 @@ class NatsStreamingComponentTest {
     @Test
     @DisplayName("Duplicate starts will be ignored")
     void natsServer_duplicateStart_shouldNotRunIntroExceptionOrInterrupt() {
-        final var nats = new NatsStreaming(testConfig()).start().start().start();
-        assertThat(nats.pid(), is(greaterThan(-1)));
+        try (final var nats = new NatsStreaming(testConfig())) {
+            nats.start().start().start();
+            assertThat(nats.pid(), is(greaterThan(-1)));
+        }
     }
 
     @Test
@@ -137,21 +144,22 @@ class NatsStreamingComponentTest {
     @Test
     @DisplayName("Start in parallel")
     void natsServer_inParallel_shouldBeOkay() {
-        final NatsStreaming nats1 = new NatsStreaming(-1);
-        final NatsStreaming nats2 = new NatsStreaming(-1);
-        assertThat(nats1.pid(), is(not(equalTo(nats2.pid()))));
-        assertThat(nats1.port(), is(not(equalTo(nats2.port()))));
-        assertThat(nats1.pidFile(), is(not(equalTo(nats2.pidFile()))));
-        assertThat(Files.exists(nats1.pidFile()), is(true));
-        assertThat(Files.exists(nats2.pidFile()), is(true));
-        nats1.close();
-        nats2.close();
+        try (final var nats1 = new NatsStreaming(-1);
+             final var nats2 = new NatsStreaming(-1)) {
+            assertThat(nats1.pid(), is(not(equalTo(nats2.pid()))));
+            assertThat(nats1.port(), is(not(equalTo(nats2.port()))));
+            assertThat(nats1.pidFile(), is(not(equalTo(nats2.pidFile()))));
+            assertThat(Files.exists(nats1.pidFile()), is(true));
+            assertThat(Files.exists(nats2.pidFile()), is(true));
+        }
     }
 
     @Test
     @DisplayName("Configure with NULL value should be ignored")
     void natsServer_withNullableConfigValue_shouldNotRunIntroExceptionOrInterrupt() {
-        new NatsStreaming(testConfig().config(ADDR, null));
+        try (final var nats = new NatsStreaming(testConfig().config(ADDR, null))) {
+            assertThat(nats.pid(), is(greaterThan(-1)));
+        }
     }
 
     @Test
@@ -167,8 +175,9 @@ class NatsStreamingComponentTest {
     @Test
     @DisplayName("Configure without value param")
     void natsServer_withoutValue() {
-        final var nats = new NatsStreaming(testConfig().config(TRACE, "true").config(DEBUG, "true"));
-        assertThat(nats.pid(), is(greaterThan(-1)));
+        try (final var nats = new NatsStreaming(testConfig().config(TRACE, "true").config(DEBUG, "true"))) {
+            assertThat(nats.pid(), is(greaterThan(-1)));
+        }
     }
 
 
