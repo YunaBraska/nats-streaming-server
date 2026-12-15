@@ -1,14 +1,11 @@
 package berlin.yuna.natsserver.config;
 
+import berlin.yuna.natsserver.UpstreamApi;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
-import java.io.BufferedReader;
 import java.io.IOException;
-import java.io.InputStreamReader;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -16,15 +13,13 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import static java.util.Optional.ofNullable;
-
 @Tag("UnitTest")
 @DisplayName("Nats version generator")
 class NatsStreamingVersionTest {
 
     @Test
     void generateVersionsTest() throws IOException {
-        writeVersions(readTags(callGET("https://api.github.com/repos/nats-io/nats-streaming-server/git/refs/tags/")));
+        writeVersions(readTags(UpstreamApi.get("/git/refs/tags/")));
     }
 
     private static void writeVersions(final List<String> tags) throws IOException {
@@ -69,37 +64,5 @@ class NatsStreamingVersionTest {
 
     private static String toEnum(final String tag) {
         return "    " + tag.toUpperCase().replaceAll("[^\\w\\d]", "_") + "(\"" + tag + "\")";
-    }
-
-    private static String callGET(final String urlString) throws IOException {
-        final URL url = new URL(urlString);
-        final HttpURLConnection con = (HttpURLConnection) url.openConnection();
-        con.setRequestMethod("GET");
-        con.setConnectTimeout(10_000);
-        con.setReadTimeout(10_000);
-        con.setRequestProperty("Accept", "application/vnd.github+json");
-        con.setRequestProperty("User-Agent", "YunaBraskaRestClient");
-        ofNullable(System.getProperty("GITHUB_TOKEN", System.getenv("GITHUB_TOKEN")))
-                .or(() -> ofNullable(System.getProperty("CI_TOKEN", System.getenv("CI_TOKEN"))))
-                .or(() -> ofNullable(System.getProperty("CI_TOKEN_WORKFLOW", System.getenv("CI_TOKEN_WORKFLOW"))))
-                .ifPresent(token -> {
-                    System.out.println("Call method [GET] url [" + urlString + "] authorisation [" + true + "]");
-                    con.setRequestProperty("Authorization", "Bearer " + token);
-                });
-
-
-        final int status = con.getResponseCode();
-        if (status == 200) {
-            final BufferedReader in = new BufferedReader(new InputStreamReader(con.getInputStream()));
-            String inputLine;
-            final StringBuilder jsonString = new StringBuilder();
-            while ((inputLine = in.readLine()) != null) {
-                jsonString.append(inputLine);
-            }
-            in.close();
-            return jsonString.toString();
-        } else {
-            throw new IllegalStateException("Failed to call method [GET] url [" + urlString + "] status code [" + status + "]");
-        }
     }
 }
