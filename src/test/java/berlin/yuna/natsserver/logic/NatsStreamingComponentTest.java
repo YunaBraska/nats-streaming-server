@@ -37,6 +37,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 class NatsStreamingComponentTest {
 
     @Test
+    @DisplayName("findFreePort")
+    void findFreePort() {
+        try (final NatsStreaming nats = new NatsStreaming(-1)) {
+            assertThat(nats.port(), is(greaterThan((int) PORT.defaultValue())));
+        }
+    }
+
+    @Test
     @DisplayName("No start without annotation")
     void natsServer_withoutAnnotation_shouldNotBeStarted() {
         assertThrows(
